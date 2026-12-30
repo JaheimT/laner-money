@@ -14,6 +14,8 @@ from app.db import SessionLocal  # noqa: E402
 from app.main import app  # noqa: E402
 
 PASSWORD = "correct horse battery"
+# The "Current account" migration 0004 creates in every new database.
+ACCOUNT = 1
 
 
 def csrf_from(page_text: str) -> str:

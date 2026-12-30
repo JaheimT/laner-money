@@ -7,7 +7,7 @@ from app import budget
 from app.db import SessionLocal
 from app.models import CategoryBudget, ExcludedCategory, SpendingBudget, Transaction
 from app.validation import validate_budget
-from tests.conftest import csrf_from
+from tests.conftest import ACCOUNT, csrf_from
 
 d = datetime.date
 TODAY = d(2032, 6, 16)   # a Wednesday, far from other tests' data
@@ -53,11 +53,11 @@ def test_per_day():
 def test_overview_counts_the_right_spending():
     with SessionLocal() as s:
         s.add_all([
-            Transaction(amount_pence=-2000, category="Groceries", date=d(2032, 6, 14)),
-            Transaction(amount_pence=-1000, category="Eating out", date=d(2032, 6, 15)),
-            Transaction(amount_pence=-90000, category="Rent", date=d(2032, 6, 16)),
-            Transaction(amount_pence=150000, category="Salary", date=d(2032, 6, 16)),   # income
-            Transaction(amount_pence=-5000, category="Groceries", date=d(2032, 6, 13)),  # last week
+            Transaction(account_id=ACCOUNT, amount_pence=-2000, category="Groceries", date=d(2032, 6, 14)),
+            Transaction(account_id=ACCOUNT, amount_pence=-1000, category="Eating out", date=d(2032, 6, 15)),
+            Transaction(account_id=ACCOUNT, amount_pence=-90000, category="Rent", date=d(2032, 6, 16)),
+            Transaction(account_id=ACCOUNT, amount_pence=150000, category="Salary", date=d(2032, 6, 16)),   # income
+            Transaction(account_id=ACCOUNT, amount_pence=-5000, category="Groceries", date=d(2032, 6, 13)),  # last week
         ])
         s.commit()
         budget.set_spending_budget(s, 8000, "week")
@@ -75,7 +75,7 @@ def test_overview_counts_the_right_spending():
 
 def test_category_budget_add_then_change_and_matching_spelling():
     with SessionLocal() as s:
-        s.add(Transaction(amount_pence=-100, category="Coffee", date=TODAY))
+        s.add(Transaction(account_id=ACCOUNT, amount_pence=-100, category="Coffee", date=TODAY))
         s.commit()
         budget.set_category_budget(s, "coffee", 1500, "week")   # typed lower case
         budget.set_category_budget(s, "Coffee", 2000, "month")  # same category: changes it

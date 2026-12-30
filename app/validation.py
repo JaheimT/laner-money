@@ -9,7 +9,7 @@ import re
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 
-from app.models import CATEGORY_MAX, NOTE_MAX, PERIODS
+from app.models import ACCOUNT_NAME_MAX, ACCOUNT_TYPES, CATEGORY_MAX, NOTE_MAX, PERIODS
 
 MAX_PENCE = 100_000_000  # £1,000,000.00
 
@@ -46,15 +46,27 @@ def parse_amount(raw: str) -> int:
     return pence
 
 
+def parse_balance(raw: str) -> int:
+    """Like parse_amount, but zero is allowed (a new, empty account)."""
+    raw = raw.strip()
+    if _AMOUNT_RE.fullmatch(raw) and Decimal(raw) == 0:
+        return 0
+    return parse_amount(raw)
+
+
+def _parse_name(raw: str, label: str, max_len: int) -> str:
+    name = " ".join(raw.split())  # trim and collapse runs of whitespace
+    if not name:
+        raise ValueError(f"{label} is required.")
+    if len(name) > max_len:
+        raise ValueError(f"{label} must be {max_len} characters or fewer.")
+    if not _CATEGORY_RE.fullmatch(name):
+        raise ValueError(f"{label} can only contain letters, numbers, spaces and - & '.")
+    return name
+
+
 def parse_category(raw: str) -> str:
-    category = " ".join(raw.split())  # trim and collapse runs of whitespace
-    if not category:
-        raise ValueError("Category is required.")
-    if len(category) > CATEGORY_MAX:
-        raise ValueError(f"Category must be {CATEGORY_MAX} characters or fewer.")
-    if not _CATEGORY_RE.fullmatch(category):
-        raise ValueError("Category can only contain letters, numbers, spaces and - & '.")
-    return category
+    return _parse_name(raw, "Category", CATEGORY_MAX)
 
 
 def parse_note(raw: str) -> str | None:
@@ -138,3 +150,46 @@ def validate_budget(
         return None, errors
     values["amount_pence"] = values.pop("amount")
     return values, {}
+
+
+@dataclass
+class CleanAccount:
+    name: str
+    type: str
+    opening_balance_pence: int   # negative for debts
+    opening_date: datetime.date
+
+
+def validate_account(
+    name: str, type_: str, balance: str, date: str, today: datetime.date | None = None
+) -> tuple[CleanAccount | None, dict[str, str]]:
+    """The balance is typed as a plain amount; for a debt it means "I owe
+    this much" and is stored as a negative number."""
+    today = today or datetime.date.today()
+    errors: dict[str, str] = {}
+    values: dict = {}
+    for field, parse, raw in (
+        ("name", lambda r: _parse_name(r, "Name", ACCOUNT_NAME_MAX), name),
+        ("balance", parse_balance, balance),
+        ("date", lambda r: parse_date(r, today), date),
+    ):
+        try:
+            values[field] = parse(raw)
+        except ValueError as e:
+            errors[field] = str(e)
+
+    if type_ not in ACCOUNT_TYPES:
+        errors["type"] = "Choose what kind of account this is."
+    if "date" in values and values["date"] > today:
+        errors["date"] = "The balance date can't be in the future."
+
+    if errors:
+        return None, errors
+
+    sign = -1 if type_ == "debt" else 1
+    return CleanAccount(
+        name=values["name"],
+        type=type_,
+        opening_balance_pence=sign * values["balance"],
+        opening_date=values["date"],
+    ), {}

@@ -9,23 +9,47 @@ create_all: every change to a model here needs a new migration file.
 
 import datetime
 
-from sqlalchemy import Date, DateTime, Integer, String
+from sqlalchemy import Date, DateTime, ForeignKey, Integer, String
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 # Shared limits: used by the column definitions here and by validation.py,
 # so the database and the form can never disagree.
 CATEGORY_MAX = 50
 NOTE_MAX = 200
+ACCOUNT_NAME_MAX = 50
+
+# Every account type, in the order the form lists them. Debt is the only
+# kind you owe (a liability); everything else is something you own.
+ACCOUNT_TYPES = ("cash", "investment", "pension", "property", "debt")
 
 
 class Base(DeclarativeBase):
     pass
 
 
+class Account(Base):
+    """Somewhere money lives (or is owed): Current account, Credit card..."""
+    __tablename__ = "accounts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(ACCOUNT_NAME_MAX), nullable=False, unique=True)
+    type: Mapped[str] = mapped_column(String(10), nullable=False)
+    # The balance at the start of opening_date, in whole pence. Negative for
+    # money owed. Transactions from opening_date on are added to it.
+    opening_balance_pence: Mapped[int] = mapped_column(Integer, nullable=False)
+    opening_date: Mapped[datetime.date] = mapped_column(Date, nullable=False)
+
+    @property
+    def is_debt(self) -> bool:
+        return self.type == "debt"
+
+
 class Transaction(Base):
     __tablename__ = "transactions"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    account_id: Mapped[int] = mapped_column(
+        ForeignKey("accounts.id"), nullable=False, index=True)
     # Whole pence, never a float. Negative = money out, positive = money in.
     amount_pence: Mapped[int] = mapped_column(Integer, nullable=False)
     category: Mapped[str] = mapped_column(String(CATEGORY_MAX), nullable=False)

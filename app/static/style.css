@@ -221,6 +221,14 @@ input:not([type=radio]), select {
 .nav-group { font-size: 12px; font-weight: 700; letter-spacing: .06em; color: var(--ink-muted);
              padding: var(--s3) var(--s2) var(--s1); }
 
+/* ---------- Accounts ---------- */
+.account-list { list-style: none; margin: 0; padding: 0; }
+.account-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--s3);
+                   align-items: baseline; padding: var(--s2) 0; border-bottom: 1px solid var(--line); }
+.account-list li a { font-weight: 600; }
+.account-list .muted { font-size: 14px; }
+.tx-form label .sub { font-weight: 400; }
+
 /* ---------- Floating add button (phones) ---------- */
 .fab { display: none; position: fixed; right: var(--s4); bottom: var(--s4); width: 56px; height: 56px;
        border-radius: 50%; background: var(--brand); color: var(--brand-ink); font-size: 32px; line-height: 56px;
@@ -253,5 +261,6 @@ input:not([type=radio]), select {
   .bills { grid-template-columns: 1fr; }
   .tx-list li { grid-template-columns: minmax(0, 1fr) auto 32px; }
   .tx-list .note { display: none; }
+  .account-list .muted { display: none; }
   .fab { display: block; }
 }

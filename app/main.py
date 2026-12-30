@@ -20,10 +20,11 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
-from app import auth, budget, reports
+from app import accounts, auth, budget, reports
 from app.db import get_session
-from app.models import CATEGORY_MAX, NOTE_MAX, Transaction
-from app.validation import parse_category, validate_budget, validate_transaction
+from app.models import ACCOUNT_NAME_MAX, CATEGORY_MAX, NOTE_MAX, Transaction
+from app.validation import (parse_category, validate_account, validate_budget,
+                            validate_transaction)
 
 BASE_DIR = Path(__file__).resolve().parent
 DEV = os.environ.get("LANER_ENV") == "dev"
@@ -281,7 +282,9 @@ def add_transaction(
         form = {"kind": kind, "amount": amount, "category": category, "note": note, "date": date}
         return render_add(request, session, errors=errors, form=form, status_code=400)
 
-    session.add(Transaction(**vars(clean)))
+    # Until the Add page has an account picker (next step), new transactions
+    # go in the account used last. Migration 0004 guarantees one exists.
+    session.add(Transaction(**vars(clean), account_id=accounts.default_account_id(session)))
     session.commit()
     # Post/Redirect/Get: refreshing the page won't resubmit the form.
     return RedirectResponse(AFTER_SAVE.get(then, "/"), status_code=303)
@@ -311,6 +314,102 @@ def delete_transaction(request: Request, tx_id: int, session: Session = Depends(
     session.delete(tx)
     session.commit()
     return RedirectResponse(f"/transactions?month={month}", status_code=303)
+
+
+# ---------------------------------------------------------------------------
+# Accounts: /accounts lists them with balances; one form adds and edits.
+# ---------------------------------------------------------------------------
+@protected.get("/accounts", response_class=HTMLResponse)
+def accounts_page(request: Request, session: Session = Depends(get_session)):
+    return render(request, "accounts.html", {
+        "page": "accounts",
+        "overview": accounts.overview(session),
+        "types": accounts.TYPE_LABELS,
+    })
+
+
+def render_account_form(request: Request, *, account=None, form=None, errors=None,
+                        status_code: int = 200) -> HTMLResponse:
+    if form is None and account is not None:
+        # Show the stored balance the way it was typed: debts as "owed", positive.
+        form = {"name": account.name, "type": account.type,
+                "balance": "%.2f" % (abs(account.opening_balance_pence) / 100),
+                "date": account.opening_date.isoformat()}
+    return render(request, "account_form.html", {
+        "page": "accounts",
+        "account": account,
+        "form": form or {"type": "cash", "balance": "0.00",
+                         "date": datetime.date.today().isoformat()},
+        "errors": errors or {},
+        "types": accounts.TYPE_LABELS,
+        "name_max": ACCOUNT_NAME_MAX,
+    }, status_code=status_code)
+
+
+def check_account_form(session: Session, name, type_, balance, date, except_id=None):
+    clean, errors = validate_account(name, type_, balance, date)
+    if clean and accounts.name_taken(session, clean.name, except_id):
+        clean, errors = None, {"name": "You already have an account with this name."}
+    return clean, errors
+
+
+@protected.get("/accounts/new", response_class=HTMLResponse)
+def new_account_page(request: Request):
+    return render_account_form(request)
+
+
+@protected.post("/accounts")
+def add_account(
+    request: Request,
+    session: Session = Depends(get_session),
+    name: str = Form("", max_length=200),
+    type: str = Form("", max_length=20),
+    balance: str = Form("", max_length=20),
+    date: str = Form("", max_length=20),
+    csrf_token: str = Form("", max_length=100),
+):
+    if not csrf_ok(request, csrf_token):
+        return csrf_failed()
+    clean, errors = check_account_form(session, name, type, balance, date)
+    if errors:
+        form = {"name": name, "type": type, "balance": balance, "date": date}
+        return render_account_form(request, form=form, errors=errors, status_code=400)
+    accounts.create(session, clean)
+    return RedirectResponse("/accounts", status_code=303)
+
+
+@protected.get("/accounts/{account_id}/edit", response_class=HTMLResponse)
+def edit_account_page(request: Request, account_id: int,
+                      session: Session = Depends(get_session)):
+    account = accounts.get(session, account_id)
+    if account is None:
+        return PlainTextResponse("No such account.", status_code=404)
+    return render_account_form(request, account=account)
+
+
+@protected.post("/accounts/{account_id}")
+def save_account(
+    request: Request,
+    account_id: int,
+    session: Session = Depends(get_session),
+    name: str = Form("", max_length=200),
+    type: str = Form("", max_length=20),
+    balance: str = Form("", max_length=20),
+    date: str = Form("", max_length=20),
+    csrf_token: str = Form("", max_length=100),
+):
+    if not csrf_ok(request, csrf_token):
+        return csrf_failed()
+    account = accounts.get(session, account_id)
+    if account is None:
+        return PlainTextResponse("No such account.", status_code=404)
+    clean, errors = check_account_form(session, name, type, balance, date, except_id=account.id)
+    if errors:
+        form = {"name": name, "type": type, "balance": balance, "date": date}
+        return render_account_form(request, account=account, form=form, errors=errors,
+                                   status_code=400)
+    accounts.update(session, account, clean)
+    return RedirectResponse("/accounts", status_code=303)
 
 
 # ---------------------------------------------------------------------------

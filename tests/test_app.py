@@ -1,4 +1,5 @@
 import datetime
+import re
 
 from fastapi.routing import APIRoute
 
@@ -101,7 +102,7 @@ def test_every_page_needs_login(anon):
     for route in [*app.routes, *protected.routes]:
         if not isinstance(route, APIRoute) or route.path in public:
             continue
-        path = route.path.replace("{tx_id}", "1")
+        path = re.sub(r"\{[a-z_]+\}", "1", route.path)   # {tx_id}, {account_id}...
         for method in route.methods:
             r = anon.request(method, path, data={"csrf_token": "x"}, follow_redirects=False)
             assert r.status_code == 303 and r.headers["location"] == "/login", (method, path)

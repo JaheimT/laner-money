@@ -1,0 +1,51 @@
+{% extends "app.html" %}
+{% set editing = account is not none %}
+{% block title %}{{ "Edit account" if editing else "Add account" }}{% endblock %}
+{% block content %}
+<div class="topbar">
+  <h1>{{ "Edit account" if editing else "Add account" }}</h1>
+  <a class="btn secondary" href="/accounts">Cancel</a>
+</div>
+
+<section class="w form-card">
+  {% if errors %}<p class="error-summary" role="alert">✕ Please fix the highlighted fields.</p>{% endif %}
+
+  <form method="post" action="{{ '/accounts/%d' % account.id if editing else '/accounts' }}"
+        class="tx-form" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+    <label>Name
+      <input name="name" maxlength="{{ name_max }}" placeholder="Current account" autofocus
+             value="{{ form.name or '' }}" required autocomplete="off">
+      {% if errors.name %}<span class="field-error">{{ errors.name }}</span>{% endif %}
+    </label>
+
+    <label>Type
+      <select name="type">
+        {% for value, label in types.items() %}
+        <option value="{{ value }}" {% if form.type == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      {% if errors.type %}<span class="field-error">{{ errors.type }}</span>{% endif %}
+    </label>
+
+    <label>Opening balance (£)
+      <input name="balance" inputmode="decimal" placeholder="0.00" maxlength="10"
+             value="{{ form.balance or '' }}" required autocomplete="off">
+      <span class="sub">For a debt, enter how much you owe.</span>
+      {% if errors.balance %}<span class="field-error">{{ errors.balance }}</span>{% endif %}
+    </label>
+
+    <label>On this date
+      <input name="date" type="date" value="{{ form.date or '' }}" required>
+      <span class="sub">The balance at the start of this day. Transactions in this
+        account from this date on are added to it.</span>
+      {% if errors.date %}<span class="field-error">{{ errors.date }}</span>{% endif %}
+    </label>
+
+    <div class="actions">
+      <button type="submit" class="btn primary">{{ "Save" if editing else "Add account" }}</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

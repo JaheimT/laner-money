@@ -1,0 +1,56 @@
+{% extends "app.html" %}
+{% block title %}Accounts{% endblock %}
+
+{% macro account_rows(rows, debt=False) -%}
+<ul class="account-list">
+  {% for row in rows %}
+  <li>
+    <a href="/accounts/{{ row.account.id }}/edit">{{ row.account.name }}</a>
+    <span class="muted">{{ types[row.account.type].split(":")[0] }}</span>
+    {% if debt %}
+      <span class="num">{{ money(row.owed_pence) }}{% if row.owed_pence < 0 %} in credit{% endif %}</span>
+    {% else %}
+      <span class="num {{ 'out' if row.balance_pence < 0 else '' }}">{{ money(row.balance_pence) }}</span>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{%- endmacro %}
+
+{% block content %}
+<div class="topbar">
+  <h1>Accounts</h1>
+  <a class="btn primary" href="/accounts/new">+ Add account</a>
+</div>
+
+{% if overview.is_empty %}
+<section class="w form-card">
+  <h2>No accounts yet</h2>
+  <p>Add your current account, savings, credit cards and loans to see what you
+     own, what you owe and your net worth.</p>
+  <a class="btn primary" href="/accounts/new">Add your first account</a>
+</section>
+{% else %}
+<div class="stack">
+  <section class="w totals">
+    <span>Own <b>{{ money(overview.total_assets_pence) }}</b></span>
+    <span>Owe <b>{{ money(overview.total_owed_pence) }}</b></span>
+    <span>Net worth <b class="{{ 'out' if overview.net_worth_pence < 0 else 'in' }}">{{ money(overview.net_worth_pence) }}</b></span>
+  </section>
+
+  <section class="w">
+    <h2>What I have</h2>
+    {% if overview.assets %}{{ account_rows(overview.assets) }}
+    {% else %}<p class="empty">No accounts with money in yet.</p>{% endif %}
+  </section>
+
+  <section class="w">
+    <h2>What I owe</h2>
+    {% if overview.debts %}{{ account_rows(overview.debts, debt=True) }}
+    {% else %}<p class="empty">No debts added. Credit cards, loans and overdrafts go here.</p>{% endif %}
+  </section>
+
+  <p class="sub">Click an account to change its name, type or opening balance.</p>
+</div>
+{% endif %}
+{% endblock %}

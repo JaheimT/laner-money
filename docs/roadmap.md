@@ -39,7 +39,7 @@ building lots of pages, so features slot into a plan instead of piling up.
    phone-sized screen too.
 7. Write it up in docs/design.md so later milestones follow it.
 
-## MVP — usable on my homelab (CURRENT, 2026-11-25)
+## MVP — usable on my homelab ✅ (done 2026-11-25, marked 2026-12-30)
 Pulled forward from M2–M4 so I can start logging real spending now,
 from anywhere on my tailnet. Done in order:
 1. Alembic baseline (M2.1), so real data survives later schema changes.
@@ -62,16 +62,17 @@ from anywhere on my tailnet. Done in order:
    live dashboard tile.
 
 Order after the MVP (changed 2026-11-25, so dashboard tiles come alive
-quickest): Budget pot + category limits (from M6) → Accounts (M2.2) with
-Cash / Debt / Net worth tiles (M5) → net worth chart and Debts tile →
+quickest): Budget pot + category limits (from M6, done in MVP step 8) →
+**Accounts (M2.2) with Cash / Debt / Net worth tiles (M5) — CURRENT,
+2026-12-30** → net worth chart and Debts tile →
 Bills and payday (M8.1–2) → Savings goals (M6.2) and ISA (M7).
 
 Still to do in their own milestones: M1 steps 5–7, the rest of M2,
 the M3.4 security pass, tested restore and update procedure (M4.4).
 
 ## M2 — Foundations (localhost only)
-1. Alembic migrations — before any real data goes in.
-2. Accounts: name, type (cash, investment, pension, property, debt),
+1. Alembic migrations — before any real data goes in. ✅ (MVP)
+2. **(CURRENT)** Accounts: name, type (cash, investment, pension, property, debt),
    asset or liability, opening balance. Every transaction belongs to one.
 3. Edit and delete for transactions and accounts.
 4. Categories dropdown (from ones already used), filters by month,
